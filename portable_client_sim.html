@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Zlusion Client Sim</title>
+    <style>
+        :root {
+            --bg: #1e1e1e;
+            --panel: #252526;
+            --text: #ccc;
+            --accent: #007acc;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #viewport {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image:
+                linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+                linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+                linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        canvas {
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            max-height: 90%;
+        }
+
+        #sidebar {
+            width: 320px;
+            background: var(--panel);
+            border-left: 1px solid #333;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+
+        .section-title {
+            font-weight: bold;
+            border-bottom: 1px solid #444;
+            padding-bottom: 5px;
+            margin-top: 10px;
+            color: #fff;
+        }
+
+        .control {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+
+        .control label {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .value {
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        input[type=range] {
+            width: 100%;
+        }
+
+        button {
+            background: #333;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 8px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #444;
+        }
+
+        .drop-zone {
+            border: 2px dashed #555;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .drop-zone:hover {
+            background: #333;
+            border-color: #888;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="viewport">
+        <canvas id="glcanvas" width="512" height="512"></canvas>
+    </div>
+
+    <div id="sidebar">
+        <div style="font-size:1.2rem; font-weight:bold; color:#fff;">Zlusion Client Sim</div>
+        <div style="font-size:0.8rem; color:#888;">Running on ZlusionLib</div>
+
+        <div class="control">
+            <div class="drop-zone" id="dropZone">
+                Drop Sprite Here
+                <input type="file" id="fileInput" hidden accept="image/*">
+            </div>
+        </div>
+
+        <div class="section-title">Bake Settings</div>
+        <div class="control">
+            <label>Strip Width <span id="v_strip" class="value">1 px</span></label>
+            <input type="range" id="strip" min="1" max="16" step="1" value="1">
+        </div>
+        <div class="control">
+            <label>Analysis Rotation <span id="v_rot" class="value">0°</span></label>
+            <input type="range" id="rotation" min="0" max="360" step="1" value="0">
+        </div>
+        <div class="control">
+            <label>Alpha Threshold <span id="v_alpha" class="value">10</span></label>
+            <input type="range" id="alpha" min="0" max="255" step="1" value="10">
+        </div>
+        <div class="control">
+            <label><input type="checkbox" id="centerCoM" style="width:auto;"> Center on Gravity</label>
+        </div>
+        <button id="btnBake">Re-Bake Asset</button>
+
+        <div class="section-title">Runtime Uniforms</div>
+        <div class="control">
+            <label>Angle <span id="v_angle" class="value">0°</span></label>
+            <input type="range" id="angle" min="0" max="360" step="1" value="0">
+        </div>
+        <div class="control">
+            <label>Auto Speed <span id="v_speed" class="value">1.0</span></label>
+            <input type="range" id="speed" min="-5" max="5" step="0.1" value="1.0">
+        </div>
+        <div class="control">
+            <label>Warp Factor <span id="v_warp" class="value">1.0</span></label>
+            <input type="range" id="warp" min="0.5" max="3.0" step="0.1" value="1.0">
+        </div>
+        <div class="control">
+            <label>Mirror / Wobble <span id="v_mirror" class="value">0.5</span></label>
+            <input type="range" id="mirror" min="0" max="1" step="0.01" value="0.5">
+        </div>
+        <div class="control">
+            <label><input type="checkbox" id="useProfiles" style="width:auto;"> Profile Distortion</label>
+        </div>
+        <div class="control">
+            <label>Loop Mode</label>
+            <select id="loopMode" style="background:#333; color:#fff; padding:5px;">
+                <option value="0">Loop</option>
+                <option value="1">PingPong</option>
+                <option value="2">Clamp</option>
+            </select>
+        </div>
+    </div>
+
+    <script type="module">
+        import { ZlusionBaker, ZlusionRuntime, ZlusionShader } from './src/lib/index.js';
+
+        const canvas = document.getElementById('glcanvas');
+        const gl = canvas.getContext('webgl');
+
+        // State
+        let currentAsset = null; // { albedo, normal, data, meta } loaded from GLB
+        let sourceImage = null;
+        let textures = {};
+
+        // UI
+        const ui = {
+            strip: document.getElementById('strip'),
+            rotation: document.getElementById('rotation'),
+            alpha: document.getElementById('alpha'),
+            centerCoM: document.getElementById('centerCoM'),
+            angle: document.getElementById('angle'),
+            speed: document.getElementById('speed'),
+            warp: document.getElementById('warp'),
+            mirror: document.getElementById('mirror'),
+            useProfiles: document.getElementById('useProfiles'),
+            loopMode: document.getElementById('loopMode'),
+            bakeBtn: document.getElementById('btnBake'),
+            file: document.getElementById('fileInput'),
+            drop: document.getElementById('dropZone')
+        };
+
+        // Binding displays
+        ui.strip.oninput = () => document.getElementById('v_strip').innerText = ui.strip.value + " px";
+        ui.rotation.oninput = () => document.getElementById('v_rot').innerText = ui.rotation.value + "°";
+        ui.alpha.oninput = () => document.getElementById('v_alpha').innerText = ui.alpha.value;
+        ui.angle.oninput = () => document.getElementById('v_angle').innerText = ui.angle.value + "°";
+        ui.speed.oninput = () => document.getElementById('v_speed').innerText = ui.speed.value;
+        ui.warp.oninput = () => document.getElementById('v_warp').innerText = ui.warp.value;
+        ui.mirror.oninput = () => document.getElementById('v_mirror').innerText = ui.mirror.value;
+
+        // --- WebGL Setup ---
+        let program = null;
+        let quadBuffer = null;
+
+        function initGL() {
+            // Compile Shader
+            const vs = createShader(gl, gl.VERTEX_SHADER, `
+                attribute vec2 a_pos;
+                attribute vec2 a_uv;
+                ${ZlusionShader.vertex}
+                void main() {
+                    zlusion_setup(a_uv);
+                    gl_Position = vec4(a_pos, 0.0, 1.0);
+                }
+            `);
+            const fs = createShader(gl, gl.FRAGMENT_SHADER, `
+                precision mediump float;
+                // Standard PBR Texture Inputs (simulating GLB material slots)
+                uniform sampler2D u_albedo;
+                uniform sampler2D u_normalMap;
+                // Zlusion shader uses 'u_data' instead of 'u_emissive' for naming clarity
+                // but we will bind the emissive texture to this uniform.
+                
+                ${ZlusionShader.fragment}
+
+                void main() {
+                    ZlusionResult res = zlusion_compute(v_zlusionUV);
+                    if (res.discardPixel) discard;
+                    
+                    vec4 color = texture2D(u_albedo, res.uv);
+                    
+                    // Simple Lighting for Vis
+                    vec3 finalCol = color.rgb;
+                    gl_FragColor = vec4(finalCol, color.a);
+                }
+            `);
+
+            program = createProgram(gl, vs, fs);
+            gl.useProgram(program);
+
+            // Buffer
+            const verts = new Float32Array([
+                -1, -1, 0, 1,
+                1, -1, 1, 1,
+                -1, 1, 0, 0,
+                -1, 1, 0, 0,
+                1, -1, 1, 1,
+                1, 1, 1, 0
+            ]); // Full screen quad with UVs
+
+            quadBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+        }
+
+        function createShader(gl, type, source) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, source);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+            return s;
+        }
+        function createProgram(gl, vs, fs) {
+            const p = gl.createProgram();
+            gl.attachShader(p, vs);
+            gl.attachShader(p, fs);
+            gl.linkProgram(p);
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+            return p;
+        }
+
+        // --- BAKE LOGIC ---
+        async function bake() {
+            if (!sourceImage) return;
+
+            console.log("Baking...");
+            ui.bakeBtn.disabled = true;
+            ui.bakeBtn.innerText = "Processing...";
+
+            try {
+                // 1. Ask Library to Bake
+                const result = await ZlusionBaker.bake(
+                    { albedo: sourceImage }, // We rely on Auto-Generation of Normals
+                    {
+                        stripWidth: parseInt(ui.strip.value),
+                        alphaThreshold: parseInt(ui.alpha.value),
+                        rotationAngle: parseInt(ui.rotation.value),
+                        centerOnGravity: ui.centerCoM.checked
+                    }
+                );
+
+                console.log("GLB Size:", result.glb.byteLength, "bytes");
+
+                // 2. Ask Library to Load (Simulating client loading the GLB)
+                const asset = await ZlusionRuntime.load(result.glb);
+                currentAsset = asset;
+
+                // 3. Upload to GPU
+                uploadTexture(0, asset.albedo);
+                uploadTexture(1, asset.normal);
+                uploadTexture(2, asset.data, true); // Emissive/Data (FORCE NEAREST)
+
+                // 4. Apply Metadata (if available)
+                if (asset.metadata && asset.metadata.stripWidth) {
+                    console.log("Loaded Metadata:", asset.metadata);
+                    // Update UI to reflect baked settings
+                    ui.strip.value = asset.metadata.stripWidth;
+                    document.getElementById('v_strip').innerText = ui.strip.value + " px";
+
+                    // We could also update rotation/alpha if we wanted to reflect "what was baked"
+                    if (asset.metadata.rotationAngle !== undefined) {
+                        ui.rotation.value = asset.metadata.rotationAngle;
+                        document.getElementById('v_rot').innerText = ui.rotation.value + "°";
+                    }
+                }
+
+                // Reset Canvas Size
+                canvas.width = asset.albedo.width;
+                canvas.height = asset.albedo.height;
+                gl.viewport(0, 0, canvas.width, canvas.height);
+
+            } catch (e) {
+                console.error(e);
+                alert("Bake Failed: " + e.message);
+            }
+
+            ui.bakeBtn.disabled = false;
+            ui.bakeBtn.innerText = "Re-Bake Asset";
+        }
+
+        function uploadTexture(unit, img, forceNearest = false) {
+            if (!img) return;
+            const tex = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            const filter = forceNearest ? gl.NEAREST : gl.LINEAR;
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            textures[unit] = tex;
+        }
+
+        // --- RENDER LOOP ---
+        ui.bakeBtn.onclick = bake;
+
+        let lastTime = 0;
+        let autoRot = 0;
+
+        function loop(timestamp) {
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            const speed = parseFloat(ui.speed.value);
+            if (Math.abs(speed) > 0.01) {
+                autoRot += speed * dt * 0.1; // Speed scale
+            }
+
+            // Manual Angle override interaction? For now just additive
+            const manualAngle = parseFloat(ui.angle.value) / 360;
+            const totalAngle = autoRot + manualAngle;
+
+            if (program && currentAsset) {
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+
+                gl.useProgram(program);
+
+                // Uniforms
+                const setF = (n, v) => gl.uniform1f(gl.getUniformLocation(program, n), v);
+                const setI = (n, v) => gl.uniform1i(gl.getUniformLocation(program, n), v);
+
+                setI('u_albedo', 0);
+                setI('u_normalMap', 1);
+                setI('u_data', 2); // Data Texture
+
+                setF('u_angle', totalAngle);
+                setF('u_imageWidth', canvas.width);
+                setF('u_stripWidth', parseInt(ui.strip.value));
+                setF('u_warpCol', parseFloat(ui.warp.value));
+                setF('u_mirror', parseFloat(ui.mirror.value));
+                setI('u_loopMode', parseInt(ui.loopMode.value));
+                setF('u_slopeStrength', 1.0); // Hardcoded for now or add slider
+                setI('u_useProfiles', ui.useProfiles.checked ? 1 : 0);
+                setF('u_axisOffset', 0.0); // TODO: If we calculate CoM, ZlusionAnalyzer used to return it.
+                // Baker returns it in result.metadata. We should store it.
+                // We actually need metadata from bake result.
+                // 'currentAsset' has a 'metadata' field which is empty in Runtime.load currently.
+                // BUT ZlusionBaker returns { glb, metadata }. We need to pass that metadata here.
+                // See bake() function: currentAsset = asset.
+                // we should merge the metadata from bake() result?
+                // For a REAL client, the metadata would be in the GLB extras.
+                // Since our Runtime/Packer doesn't support Extras yet, we miss it.
+                // For this demo, let's just ignore CoM offset for a second or assume 0.
+
+                // Draw
+                const locPos = gl.getAttribLocation(program, 'a_pos');
+                const locUV = gl.getAttribLocation(program, 'a_uv');
+
+                gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+                gl.enableVertexAttribArray(locPos);
+                gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 16, 0); // stride 16 (4 floats), pos offset 0
+                gl.enableVertexAttribArray(locUV);
+                gl.vertexAttribPointer(locUV, 2, gl.FLOAT, false, 16, 8); // uv offset 8 (2 floats)
+
+                gl.enable(gl.BLEND);
+                gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+                gl.drawArrays(gl.TRIANGLES, 0, 6);
+            }
+
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+
+        // --- FILE HANDLING ---
+        function handleFile(file) {
+            const img = new Image();
+            img.onload = () => {
+                sourceImage = img;
+                bake(); // Auto bake on load
+            };
+            img.src = URL.createObjectURL(file);
+        }
+        ui.file.onchange = (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); };
+        ui.drop.onclick = () => ui.file.click();
+        ui.drop.ondragover = (e) => { e.preventDefault(); ui.drop.style.borderColor = '#fff'; };
+        ui.drop.ondragleave = (e) => { e.preventDefault(); ui.drop.style.borderColor = '#555'; };
+        ui.drop.ondrop = (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); };
+
+        // Init
+        initGL();
+
+    </script>
+</body>
+
+</html>
