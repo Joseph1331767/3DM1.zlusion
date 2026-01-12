@@ -29,12 +29,14 @@ Lines 108-348: Nearly identical logic to `asteroid.frag`:
 - **Blend modes** (Lines 124-174): Step, Linear, Smoothstep strip interpolation
 - **Loop modes** (Lines 329-342): Loop, PingPong, Clamp
 - **Normal helper** (`zlusion_applyGeometricNormal`): Applies spherical curvature to normals
+- **u_flipY**: Inverts Y-axis for compatibility with Bottom-Up coordinate systems (e.g., Three.js).
+- **u_axisOffset**: Provides a vertical offset for the rotation axis.
 
 ## Differences from asteroid.frag
 
 1. **Modular**: Returns `ZlusionResult` struct instead of directly setting `gl_FragColor`
 2. **Extended features**: Blend modes, loop modes not in standalone shader
-3. **Coordinate conversion** (Line 180): Handles Canvas (top-down) to GLSL (bottom-up) Y-axis
+3. **Coordinate conversion** (Line 115): Supports `u_flipY` to handle Bottom-Up (Three.js) coordinates by inverting Y to match Zlusion's internal Top-Down analysis.
 4. **Normal integration**: Includes geometric normal transformation
 
 ## Code Reference

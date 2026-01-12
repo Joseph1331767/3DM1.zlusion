@@ -6,8 +6,18 @@
     "i_src/i_shaders/i_asteroid.frag.md": {
       "summary": "Fragment shader implementing cylindrical rotation illusion with spherical warping",
       "complexity": "critical",
-      "connects_to": ["i_Zlusion.js.md", "i_ZlusionBaker.js.md", "i_AsteroidRenderer.js.md"],
-      "key_concepts": ["strip-quantization", "spherical-mapping", "cylindrical-projection", "asymmetry-mirroring", "flow-distortion"],
+      "connects_to": [
+        "i_Zlusion.js.md",
+        "i_ZlusionBaker.js.md",
+        "i_AsteroidRenderer.js.md"
+      ],
+      "key_concepts": [
+        "strip-quantization",
+        "spherical-mapping",
+        "cylindrical-projection",
+        "asymmetry-mirroring",
+        "flow-distortion"
+      ],
       "has_deep_dive": true,
       "line_count": 141,
       "note": "Core rotation illusion logic - most complex file in system"
@@ -15,8 +25,14 @@
     "i_src/i_shaders/i_asteroid.vert.md": {
       "summary": "Passthrough vertex shader for 2D billboard quad",
       "complexity": "low",
-      "connects_to": ["i_asteroid.frag.md", "i_AsteroidRenderer.js.md"],
-      "key_concepts": ["billboard-rendering", "clip-space"],
+      "connects_to": [
+        "i_asteroid.frag.md",
+        "i_AsteroidRenderer.js.md"
+      ],
+      "key_concepts": [
+        "billboard-rendering",
+        "clip-space"
+      ],
       "has_deep_dive": false,
       "line_count": 8,
       "note": "Simple passthrough - all magic happens in fragment shader"
@@ -24,8 +40,18 @@
     "i_src/i_lib/i_Zlusion.js.md": {
       "summary": "CPU-side image analyzer generating strip metadata for shader",
       "complexity": "high",
-      "connects_to": ["i_asteroid.frag.md", "i_ZlusionBaker.js.md", "i_ZlusionAnalyzer.js.md"],
-      "key_concepts": ["silhouette-detection", "largest-contiguous-segment", "box-filtering", "bias-calculation", "radial-deviation"],
+      "connects_to": [
+        "i_asteroid.frag.md",
+        "i_ZlusionBaker.js.md",
+        "i_ZlusionAnalyzer.js.md"
+      ],
+      "key_concepts": [
+        "silhouette-detection",
+        "largest-contiguous-segment",
+        "box-filtering",
+        "bias-calculation",
+        "radial-deviation"
+      ],
       "has_deep_dive": true,
       "line_count": 281,
       "note": "Core analysis algorithm with detailed walkthrough"
@@ -33,8 +59,17 @@
     "i_src/i_lib/i_core/i_ZlusionBaker.js.md": {
       "summary": "Orchestrator: analysis + normal generation + 16-bit packing + GLB export",
       "complexity": "critical",
-      "connects_to": ["i_ZlusionAnalyzer.js.md", "i_NormalGen.js.md", "i_GLBPacker.js.md"],
-      "key_concepts": ["16-bit-precision", "dual-row-encoding", "hairy-edge-fix", "pipeline-orchestration"],
+      "connects_to": [
+        "i_ZlusionAnalyzer.js.md",
+        "i_NormalGen.js.md",
+        "i_GLBPacker.js.md"
+      ],
+      "key_concepts": [
+        "16-bit-precision",
+        "dual-row-encoding",
+        "hairy-edge-fix",
+        "pipeline-orchestration"
+      ],
       "has_deep_dive": true,
       "line_count": 136,
       "note": "Solves 'hairy edges' problem with 16-bit texture encoding"
@@ -42,8 +77,13 @@
     "i_src/i_lib/i_core/i_ZlusionAnalyzer.js.md": {
       "summary": "Refactored analyzer variant (nearly identical to Zlusion.js)",
       "complexity": "medium",
-      "connects_to": ["i_Zlusion.js.md", "i_ZlusionBaker.js.md"],
-      "key_concepts": ["see Zlusion.js"],
+      "connects_to": [
+        "i_Zlusion.js.md",
+        "i_ZlusionBaker.js.md"
+      ],
+      "key_concepts": [
+        "see Zlusion.js"
+      ],
       "has_deep_dive": false,
       "line_count": 271,
       "note": "Reference i_Zlusion.js.md for algorithm details - same logic"
@@ -51,8 +91,15 @@
     "i_src/i_lib/i_formatters/i_GLBPacker.js.md": {
       "summary": "Binary GLB packer for glTF 2.0 export",
       "complexity": "high",
-      "connects_to": ["i_ZlusionBaker.js.md"],
-      "key_concepts": ["glb-binary-format", "quad-mesh", "texture-embedding", "4-byte-alignment"],
+      "connects_to": [
+        "i_ZlusionBaker.js.md"
+      ],
+      "key_concepts": [
+        "glb-binary-format",
+        "quad-mesh",
+        "texture-embedding",
+        "4-byte-alignment"
+      ],
       "has_deep_dive": false,
       "line_count": 219,
       "note": "Converts textures + mesh to single .glb file"
@@ -60,17 +107,45 @@
     "i_src/i_lib/i_utils/i_NormalGen.js.md": {
       "summary": "Generates normal maps from albedo using Sobel filter",
       "complexity": "low",
-      "connects_to": ["i_ZlusionBaker.js.md"],
-      "key_concepts": ["sobel-filter", "gradient-detection", "normal-encoding"],
+      "connects_to": [
+        "i_ZlusionBaker.js.md"
+      ],
+      "key_concepts": [
+        "sobel-filter",
+        "gradient-detection",
+        "normal-encoding"
+      ],
       "has_deep_dive": false,
       "line_count": 77,
       "note": "Automatic normal map generation for lighting"
     },
+    "i_src/i_lib/i_ZlusionThree.js.md": {
+      "summary": "Three.js integration helper for automated vUv shadowing and metadata mapping",
+      "complexity": "high",
+      "connects_to": [
+        "i_ZlusionShader.js.md",
+        "i_ZlusionRuntime.js.md"
+      ],
+      "key_concepts": [
+        "vUv-shadowing",
+        "onBeforeCompile-injection",
+        "metadata-automation"
+      ],
+      "has_deep_dive": true,
+      "note": "Enables plug-and-play Three.js support"
+    },
     "i_src/i_lib/i_ZlusionShader.js.md": {
       "summary": "Modular GLSL shader chunks for custom integrations",
       "complexity": "high",
-      "connects_to": ["i_asteroid.frag.md"],
-      "key_concepts": ["modular-shaders", "blend-modes", "loop-modes", "normal-curvature"],
+      "connects_to": [
+        "i_asteroid.frag.md"
+      ],
+      "key_concepts": [
+        "modular-shaders",
+        "blend-modes",
+        "loop-modes",
+        "normal-curvature"
+      ],
       "has_deep_dive": false,
       "line_count": 352,
       "note": "Alternative to standalone shader - same algorithm, more features"
@@ -78,8 +153,17 @@
     "i_src/i_AsteroidRenderer.js.md": {
       "summary": "WebGL renderer with inline analysis for standalone demo",
       "complexity": "high",
-      "connects_to": ["i_asteroid.frag.md", "i_asteroid.vert.md", "i_demo-ui.js.md"],
-      "key_concepts": ["webgl-setup", "inline-analysis", "texture-management", "uniform-bindings"],
+      "connects_to": [
+        "i_asteroid.frag.md",
+        "i_asteroid.vert.md",
+        "i_demo-ui.js.md"
+      ],
+      "key_concepts": [
+        "webgl-setup",
+        "inline-analysis",
+        "texture-management",
+        "uniform-bindings"
+      ],
       "has_deep_dive": false,
       "line_count": 281,
       "note": "BUG at line 146: undefined variables. Ties everything together for demos."
@@ -87,8 +171,15 @@
     "i_src/i_demo-ui.js.md": {
       "summary": "UI controller connecting HTML controls to renderer",
       "complexity": "low",
-      "connects_to": ["i_AsteroidRenderer.js.md", "i_portable-demo.html.md"],
-      "key_concepts": ["dom-events", "animation-loop", "file-upload"],
+      "connects_to": [
+        "i_AsteroidRenderer.js.md",
+        "i_portable-demo.html.md"
+      ],
+      "key_concepts": [
+        "dom-events",
+        "animation-loop",
+        "file-upload"
+      ],
       "has_deep_dive": false,
       "line_count": 143,
       "note": "Simple event handlers and animation loop"
@@ -96,26 +187,59 @@
     "i_src/i_lib/i_index.js.md": {
       "summary": "Export aggregator (barrel export)",
       "complexity": "low",
-      "connects_to": ["all library modules"],
-      "key_concepts": ["module-exports"],
+      "connects_to": [
+        "all library modules"
+      ],
+      "key_concepts": [
+        "module-exports"
+      ],
       "has_deep_dive": false,
       "note": "Simple re-export file"
     },
     "i_portable-demo.html.md": {
       "summary": "Full-featured interactive standalone demo",
       "complexity": "medium",
-      "connects_to": ["i_AsteroidRenderer.js.md", "i_demo-ui.js.md"],
-      "key_concepts": ["standalone-demo", "interactive-controls", "webgl-canvas"],
+      "connects_to": [
+        "i_AsteroidRenderer.js.md",
+        "i_demo-ui.js.md"
+      ],
+      "key_concepts": [
+        "standalone-demo",
+        "interactive-controls",
+        "webgl-canvas"
+      ],
       "has_deep_dive": false,
       "note": "Complete demo with all features"
     },
     "i_portable_client_sim.html.md": {
       "summary": "Minimal client simulator showcasing thin integration",
       "complexity": "low",
-      "connects_to": ["library modules"],
-      "key_concepts": ["minimal-integration", "plug-and-play"],
+      "connects_to": [
+        "library modules"
+      ],
+      "key_concepts": [
+        "minimal-integration",
+        "plug-and-play"
+      ],
       "has_deep_dive": false,
       "note": "Shows how to integrate Zlusion in production code"
+    },
+    "i_portable_client_sim_three.html.md": {
+      "summary": "Full-featured Three.js simulator. Demonstrates drag-and-drop, vUv shadowing, and coordinate sync.",
+      "complexity": "medium",
+      "connects_to": [
+        "i_ZlusionThree.js.md",
+        "i_ZlusionRuntime.js.md",
+        "i_ZlusionBaker.js.md"
+      ],
+      "key_concepts": [
+        "threejs-integration",
+        "drag-and-drop",
+        "autofill-metadata",
+        "coordinate-sync"
+      ],
+      "has_deep_dive": false,
+      "note": "Reference implementation for proper Three.js integration"
     }
   },
   "navigation_guides": {
@@ -144,18 +268,40 @@
     "hairy_edges": {
       "description": "Jagged silhouettes on 8-bit textures",
       "fix": "16-bit encoding in ZlusionBaker (dual-row texture)",
-      "files": ["i_src/i_lib/i_core/i_ZlusionBaker.js.md", "i_src/i_shaders/i_asteroid.frag.md"]
+      "files": [
+        "i_src/i_lib/i_core/i_ZlusionBaker.js.md",
+        "i_src/i_shaders/i_asteroid.frag.md"
+      ]
     },
     "renderer_bug_line_146": {
       "description": "AsteroidRenderer.js Line 146 uses undefined variables",
       "fix": "Should declare const top and const height before rows.push()",
-      "files": ["i_src/i_AsteroidRenderer.js.md"]
+      "files": [
+        "i_src/i_AsteroidRenderer.js.md"
+      ]
     }
   },
   "complexity_rating": {
-    "critical": ["i_asteroid.frag.md", "i_ZlusionBaker.js.md"],
-    "high": ["i_Zlusion.js.md", "i_GLBPacker.js.md", "i_AsteroidRenderer.js.md", "i_ZlusionShader.js.md"],
-    "medium": ["i_ZlusionAnalyzer.js.md", "i_portable-demo.html.md"],
-    "low": ["i_asteroid.vert.md", "i_NormalGen.js.md", "i_demo-ui.js.md", "i_index.js.md", "i_portable_client_sim.html.md"]
+    "critical": [
+      "i_asteroid.frag.md",
+      "i_ZlusionBaker.js.md"
+    ],
+    "high": [
+      "i_Zlusion.js.md",
+      "i_GLBPacker.js.md",
+      "i_AsteroidRenderer.js.md",
+      "i_ZlusionShader.js.md"
+    ],
+    "medium": [
+      "i_ZlusionAnalyzer.js.md",
+      "i_portable-demo.html.md"
+    ],
+    "low": [
+      "i_asteroid.vert.md",
+      "i_NormalGen.js.md",
+      "i_demo-ui.js.md",
+      "i_index.js.md",
+      "i_portable_client_sim.html.md"
+    ]
   }
 }

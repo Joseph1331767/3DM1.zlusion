@@ -16,10 +16,14 @@ export const ZlusionShader = {
         u_imageWidth: { value: 512 }, // Width of the source image
         u_stripWidth: { value: 1.0 }, // Width of a simulation strip (Might be #defined if baked)
         u_warpCol: { value: 1.0 },    // Column stretch factor
-        u_mirror: { value: 0.0 },     // Mirror oscillation
-        u_loopMode: { value: 0 },     // 0=Loop, 1=PingPong, 2=Clamp
-        u_slopeStrength: { value: 1.0 }, // Strength of profile derivatives
+        u_mirror: { value: 0.5 },     // Mirror oscillation (0.5 = Full flip)
+        u_loopMode: { value: 1 },     // 0=Loop, 1=PingPong, 2=Clamp
+        u_slopeStrength: { value: 0.5 }, // Strength of profile derivatives (Reduced to minimize artifacts)
         u_useProfiles: { value: false }, // Toggle for dynamic profile distortion
+        u_axisOffset: { value: 0.0 },    // Vertical offset for the rotation axis
+        u_globalMaxRadius: { value: 1.0 }, // The maximum radius found in the asteroid
+        u_flipY: { value: true },        // Toggle for Y-axis inversion
+        u_blendMode: { value: 2 },        // 0=Step, 1=Linear, 2=Smoothstep
     },
 
     /**
@@ -50,6 +54,7 @@ export const ZlusionShader = {
         uniform float u_axisOffset;    // Vertical offset for the rotation axis
         uniform float u_globalMaxRadius; // The maximum radius found in the asteroid
         uniform bool u_useProfiles;    // Toggle for dynamic profile distortion
+        uniform bool u_flipY;          // Toggle for Y-axis inversion
 
         #ifndef PI
         #define PI 3.14159265
@@ -119,7 +124,7 @@ export const ZlusionShader = {
             res.debugColor = vec3(0.0);
 
             float u = inputUV.x;
-            float v = inputUV.y;
+            float v = u_flipY ? (1.0 - inputUV.y) : inputUV.y;
 
             // 1. Strip Calculation
             float numStrips = u_imageWidth / u_stripWidth;
@@ -210,8 +215,12 @@ export const ZlusionShader = {
             float currentTop = shiftedCenter - height * 0.5;
             float currentBottom = shiftedCenter + height * 0.5;
 
-            // 4. Bounds Check
-            if (v < currentTop || v > currentBottom) {
+            // 4. Bounds Check (With Seam Tolerance)
+            // We allow a small epsilon overlap to prevent "dark cracks".
+            // 2px padding = ~0.004. We strictly limit to that safety zone.
+            float epsilon = 0.004; 
+            
+            if (v < currentTop - epsilon || v > currentBottom + epsilon) {
                 res.discardPixel = true;
                 return res;
             }
@@ -249,7 +258,10 @@ export const ZlusionShader = {
             }
 
             // --- LOCAL-CENTER MAPPING ---
-            float localRadius = height * 0.5;
+            // Extend the mathematical sphere radius slightly to cover the epsilon tolerance.
+            // This prevents y_local from hitting 1.0 (clamping) during the overlap,
+            // allowing the texture to flow naturally into the padding pixels instead of stretching.
+            float localRadius = height * 0.5 + epsilon;
             // y_local: +1 at Top, -1 at Bottom.
             // v is smaller at Top. shiftedCenter is center.
             // (shiftedCenter - v) is positive at Top.
@@ -294,6 +306,10 @@ export const ZlusionShader = {
             // If data.r = 0.1, it starts 10% from top.
             // So uv.y = 0.1 + sampledV * height.
             // Yes.
+            // Clamp: Allow sampling slightly outside the strip (utilizing the 2px padding).
+            // Range [-0.003, 1.003] covers ~1.5px. safe within the 2px padding.
+            sampledV = clamp(sampledV, -0.003, 1.003);
+
             res.uv = vec2(u, rawTexTop + sampledV * height);
             
             return res;

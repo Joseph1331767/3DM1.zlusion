@@ -9,7 +9,7 @@ This is the **complete pipeline** for creating Zlusion assets. It:
 2. Generates normal maps if not provided (uses `NormalGen`)
 3. Encodes strip data with **16-bit precision** using a 2-row texture (eliminates "hairy edges")
 4. Packs all textures into a binary GLB file (uses `GLBPacker`)
-5. Embeds metadata (stripWidth, angle, etc.) in GLB extras
+5. Embeds bake metadata (`stripWidth`, `alphaThreshold`, `axisOffset`, `rotationAngle`) in GLB for self-describing assets.
 
 ## Connections
 - **Imports from**: 

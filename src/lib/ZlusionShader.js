@@ -20,6 +20,8 @@ export const ZlusionShader = {
         u_loopMode: { value: 0 },     // 0=Loop, 1=PingPong, 2=Clamp
         u_slopeStrength: { value: 1.0 }, // Strength of profile derivatives
         u_useProfiles: { value: false }, // Toggle for dynamic profile distortion
+        u_flipY: { value: true },      // Invert Y for Three.js (Bottom-Up)
+        u_axisOffset: { value: 0.0 },   // Vertical offset for rotation axis
     },
 
     /**
@@ -111,7 +113,7 @@ export const ZlusionShader = {
             res.debugColor = vec3(0.0);
 
             float u = inputUV.x;
-            float v = inputUV.y;
+            float v = u_flipY ? 1.0 - inputUV.y : inputUV.y;
 
             // 1. Strip Calculation
             float numStrips = u_imageWidth / u_stripWidth;

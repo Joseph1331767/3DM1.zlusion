@@ -20,6 +20,7 @@ Nearly identical to `Zlusion.js`, this analyzer:
 1. **Returns processedImage**: Includes the `tempCanvas` in return object (Line 263)
 2. **No uploadToTexture helper**: Removed WebGL upload function (handled elsewhere)
 3. **Structured return**: Uses typed return object with metadata separated
+4. **Seam Correction**: Automatically pads detecting edges inwards by 1px (`first += 1`, `last -= 1`) to prevent transparent/black pixels at the seam.
 
 ## Code Reference
 

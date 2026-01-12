@@ -117,7 +117,8 @@ export class ZlusionBaker {
             ...analysis.metadata,
             stripWidth: options.stripWidth || 1,
             alphaThreshold: options.alphaThreshold || 10,
-            rotationAngle: options.rotationAngle || 0
+            rotationAngle: options.rotationAngle || 0,
+            axisOffset: options.axisOffset || 0
         };
 
         const glb = GLBPacker.pack({

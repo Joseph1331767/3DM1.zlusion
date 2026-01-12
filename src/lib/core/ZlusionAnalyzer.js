@@ -130,6 +130,17 @@ export class ZlusionAnalyzer {
             first = bestStart;
             last = bestEnd;
 
+            // Seam Correction: Pad 1px inwards to avoid transparent/black artifacts at the edge
+            // Seam Correction: Pad 2px inwards to avoid transparent/black artifacts at the edge
+            // Aggressive: Apply 2px padding if strip height >= 5 (diff >= 4). Keeps at least 1px.
+            if (first !== -1 && (last - first) >= 4) {
+                first += 2;
+                last -= 2;
+            } else if (first !== -1 && (last - first) >= 2) {
+                // Fallback for tiny strips (height 3 or 4): 1px padding
+                first += 1;
+                last -= 1;
+            }
             if (first !== -1) {
                 // Calculate stats for the Best Segment
                 let segPixels = 0;

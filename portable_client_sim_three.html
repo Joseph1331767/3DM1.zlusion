@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Zlusion | Three.js Client Simulator</title>
+    <style>
+        :root {
+            --bg: #0a0a0c;
+            --panel: rgba(10, 10, 12, 0.85);
+            --text: #ccc;
+            --accent: #fff;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ... CSS Fix ... */
+        #viewport {
+            flex: 1;
+            position: relative;
+            background-image:
+                linear-gradient(45deg, #121214 25%, transparent 25%),
+                linear-gradient(-45deg, #121214 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #121214 75%),
+                linear-gradient(-45deg, transparent 75%, #121214 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+            min-width: 0;
+            /* Important for flex child to shrink */
+            overflow: hidden;
+            /* Ensure canvas doesn't overflow */
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: var(--panel);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #fff 0%, #aaa 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .section-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #666;
+            margin-top: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 4px;
+        }
+
+        .control {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .value {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+
+        .drop-zone {
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            padding: 24px;
+            text-align: center;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .drop-zone:hover {
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        button {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .status {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.3);
+            z-index: 5;
+        }
+    </style>
+    <!-- Import Map for Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+
+<body>
+
+    <div id="viewport">
+        <div id="canvas-container"></div>
+        <div class="status" id="status">Ready</div>
+    </div>
+
+    <div class="sidebar">
+        <h1>Zlusion | Three.js Sim</h1>
+
+        <div class="control">
+            <div class="drop-zone" id="dropZone">
+                Drop Sprite Here
+                <input type="file" id="fileInput" hidden accept="image/*">
+            </div>
+        </div>
+
+        <div class="section-title">Bake Settings</div>
+        <div class="control">
+            <label>Strip Width <span id="v_strip" class="value">1 px</span></label>
+            <input type="range" id="strip" min="1" max="16" step="1" value="1">
+        </div>
+        <div class="control">
+            <label>Analysis Rotation <span id="v_rot" class="value">0°</span></label>
+            <input type="range" id="rotation" min="0" max="360" step="1" value="0">
+        </div>
+        <button id="btnBake">Re-Bake Asset</button>
+
+        <div class="section-title">Runtime Uniforms</div>
+        <div class="control">
+            <label>Rotation Angle <span id="angleVal" class="value">0°</span></label>
+            <input type="range" id="angle" min="0" max="360" step="1" value="0">
+        </div>
+        <div class="control">
+            <label>Auto Speed <span id="speedVal" class="value">10</span></label>
+            <input type="range" id="animSpeed" min="0" max="100" step="1" value="10">
+        </div>
+        <div class="control">
+            <label>Light Intensity <span id="lightVal" class="value">1.0</span></label>
+            <input type="range" id="light" min="0" max="200" step="1" value="100">
+        </div>
+        <div class="control">
+            <label><input type="checkbox" id="useProfiles" checked style="width:auto;"> Profile Distortion</label>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        window.THREE = THREE; // Global exposure for debugging and lib compatibility
+        import { ZlusionRuntime, ZlusionThree, ZlusionBaker } from './src/lib/index.js';
+
+        let scene, camera, renderer, mesh, material;
+        let currentAsset = null;
+        let sourceImage = null;
+
+        const state = {
+            angle: 0,
+            speed: 0.1,
+            lightInt: 1.0
+        };
+
+        const ui = {
+            strip: document.getElementById('strip'),
+            rotation: document.getElementById('rotation'),
+            angle: document.getElementById('angle'),
+            speed: document.getElementById('animSpeed'),
+            light: document.getElementById('light'),
+            useProfiles: document.getElementById('useProfiles'),
+            bakeBtn: document.getElementById('btnBake'),
+            file: document.getElementById('fileInput'),
+            drop: document.getElementById('dropZone'),
+            status: document.getElementById('status')
+        };
+
+        // UI Binding
+        ui.strip.oninput = () => document.getElementById('v_strip').innerText = ui.strip.value + " px";
+        ui.rotation.oninput = () => document.getElementById('v_rot').innerText = ui.rotation.value + "°";
+        ui.angle.oninput = () => {
+            state.angle = parseFloat(ui.angle.value);
+            document.getElementById('angleVal').innerText = state.angle + '°';
+        };
+        ui.speed.oninput = () => {
+            state.speed = parseFloat(ui.speed.value) / 100;
+            document.getElementById('speedVal').innerText = ui.speed.value;
+        };
+        ui.light.oninput = () => {
+            state.lightInt = parseFloat(ui.light.value) / 100;
+            document.getElementById('lightVal').innerText = state.lightInt.toFixed(1);
+            if (window.dirLight) window.dirLight.intensity = state.lightInt * 1.5;
+        };
+
+        async function init() {
+            // 1. Scene Setup
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(75, 1, 0.1, 1000); // Aspect will be set on resize
+            camera.position.z = 1.2;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.outputColorSpace = THREE.SRGBColorSpace; // Fix "dull" colors
+            const container = document.getElementById('viewport');
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            const controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            // Correct Aspect Ratio
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const directLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            directLight.position.set(2, 2, 5);
+            scene.add(directLight);
+            window.dirLight = directLight;
+
+            ui.status.textContent = "Drop a sprite to begin.";
+
+            window.controls = controls;
+
+            animate();
+        }
+
+        async function bake() {
+            if (!sourceImage) return;
+
+            ui.status.textContent = "Baking asset...";
+            ui.bakeBtn.disabled = true;
+
+            try {
+                const bakeResult = await ZlusionBaker.bake(
+                    { albedo: sourceImage },
+                    {
+                        stripWidth: parseInt(ui.strip.value),
+                        rotationAngle: parseInt(ui.rotation.value)
+                    }
+                );
+
+                const asset = await ZlusionRuntime.load(bakeResult.glb);
+                currentAsset = asset;
+
+                // 2. Three.js Integration
+                if (mesh) scene.remove(mesh);
+
+                // --- Top-Down sync with Zlusion ---
+                // --- Top-Down sync with Zlusion ---
+                const configureTex = (img, type = 'albedo') => {
+                    const tex = new THREE.Texture(img);
+                    tex.flipY = false; // Match Zlusion top-down coordinate system
+
+                    if (type === 'data') {
+                        tex.minFilter = THREE.NearestFilter;
+                        tex.magFilter = THREE.NearestFilter;
+                        tex.colorSpace = THREE.NoColorSpace; // Linear
+                    } else if (type === 'normal') {
+                        tex.colorSpace = THREE.NoColorSpace; // Linear (IMPORTANT!)
+                        tex.minFilter = THREE.LinearMipmapLinearFilter; // Mipmapping prevents flickering
+                        tex.magFilter = THREE.LinearFilter;
+                        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                    } else {
+                        tex.colorSpace = THREE.SRGBColorSpace; // Albedo is sRGB
+                        tex.minFilter = THREE.LinearMipmapLinearFilter; // Mipmapping prevents flickering
+                        tex.magFilter = THREE.LinearFilter;
+                        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                    }
+                    tex.needsUpdate = true;
+                    return tex;
+                };
+
+                const albedoTex = configureTex(asset.albedo, 'albedo');
+                const normalTex = configureTex(asset.normal, 'normal');
+                const dataTex = configureTex(asset.data, 'data');
+
+                material = new THREE.MeshStandardMaterial({
+                    map: albedoTex,
+                    normalMap: normalTex,
+                    roughness: 0.4,
+                    metalness: 0.1,
+                    transparent: true
+                });
+
+                // --- Apply Zlusion ---
+                ZlusionThree.apply(material, {
+                    flipY: true, // Three.js PlaneGeometry uses V=0 at bottom. Zlusion needs V=0 at top.
+                    dataTexture: dataTex,
+                    imageWidth: asset.albedo.width
+                });
+
+                material.userData.zlusion.applyMetadata(asset.metadata);
+
+                // --- Fix Aspect Ratio ---
+                // Adjust geometry to match image aspect ratio to prevent squashing/stretching
+                const aspect = asset.albedo.width / asset.albedo.height;
+                const geometry = new THREE.PlaneGeometry(aspect, 1);
+
+                mesh = new THREE.Mesh(geometry, material);
+                scene.add(mesh);
+
+                ui.status.textContent = "Ready ✅ (" + Date.now() + ")";
+
+            } catch (e) {
+                console.error(e);
+                ui.status.textContent = "Bake Error: " + e.message;
+            }
+
+            ui.bakeBtn.disabled = false;
+        }
+
+        function handleFile(file) {
+            const img = new Image();
+            img.onload = () => {
+                sourceImage = img;
+                bake();
+            };
+            img.src = URL.createObjectURL(file);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (window.controls) window.controls.update();
+
+            // Rotate
+            if (currentAsset && ui.speed.value > 0) {
+                state.angle = (state.angle + state.speed * 2) % 360;
+                ui.angle.value = state.angle;
+                document.getElementById('angleVal').innerText = Math.floor(state.angle) + '°';
+            }
+
+            if (material && material.userData.zlusion) {
+                material.userData.zlusion.setAngle(state.angle / 360);
+                // Sync profile toggle
+                material.userData.zlusion.uniforms.u_useProfiles.value = ui.useProfiles.checked;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Global File Interaction
+        ui.file.onchange = (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); };
+
+        // Handle drops anywhere on the screen
+        document.body.ondragover = (e) => {
+            e.preventDefault();
+            ui.drop.style.borderColor = '#fff';
+            ui.drop.style.background = 'rgba(255,255,255,0.05)';
+        };
+        document.body.ondragleave = (e) => {
+            e.preventDefault();
+            // Only reset if we are leaving the window, but simple reset is fine for now
+            ui.drop.style.borderColor = 'rgba(255,255,255,0.15)';
+            ui.drop.style.background = 'transparent';
+        };
+        document.body.ondrop = (e) => {
+            e.preventDefault();
+            ui.drop.style.borderColor = 'rgba(255,255,255,0.15)';
+            ui.drop.style.background = 'transparent';
+            if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+        };
+
+        // Click on drop zone still works
+        ui.drop.onclick = () => ui.file.click();
+
+        window.onresize = () => {
+            const container = document.getElementById('viewport');
+            if (container) {
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            }
+        };
+
+        ui.bakeBtn.onclick = bake;
+
+        init();
+    </script>
+</body>
+
+</html>
